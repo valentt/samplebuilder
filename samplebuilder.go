@@ -298,12 +298,13 @@ func (s *SampleBuilder) Push(p *rtp.Packet) {
 			return
 		}
 		// make free space
-		for uint16(s.Len())+count+1 >= s.cap() {
-			dropped, _ := s.drop()
-			if !dropped {
-				// this shouldn't happen
-				return
-			}
+		for s.tail != s.head && uint16(s.Len())+count+1 >= s.cap() {
+			s.drop()
+		}
+		// drop may have dropped the whole buffer
+		if s.tail == s.head {
+			s.Push(p)
+			return
 		}
 		index := (s.head + count) % uint16(len(s.packets))
 		start := s.isStart(p)

@@ -750,6 +750,48 @@ func TestSampleBuilderForceIncomplete(t *testing.T) {
 	}
 }
 
+func TestSampleBuilderJump(t *testing.T) {
+	for jump := uint16(60); jump <= 66; jump++ {
+		s := New(32, &fakeDepacketizer{
+			headChecker: func(body []byte) bool {
+				return true
+			},
+			tailChecker: func(body []byte, marker bool) bool {
+				return true
+			},
+		}, 1)
+		for seqno := uint16(100); seqno < 110; seqno++ {
+			s.Push(&rtp.Packet{
+				Header: rtp.Header{
+					SequenceNumber: seqno,
+					Timestamp:      uint32(seqno),
+				},
+				Payload: []byte{1},
+			})
+		}
+		seqno := 109 + jump
+		s.Push(&rtp.Packet{
+			Header: rtp.Header{
+				SequenceNumber: seqno,
+				Timestamp:      uint32(seqno),
+			},
+			Payload: []byte{1},
+		})
+		s.check()
+		var ts uint32
+		for {
+			sample, last := s.ForcePopWithTimestamp()
+			if sample == nil {
+				break
+			}
+			ts = last
+		}
+		if ts != uint32(seqno) {
+			t.Errorf("Jump %v: got %v, expected %v", jump, ts, seqno)
+		}
+	}
+}
+
 func BenchmarkSampleBuilderSequential(b *testing.B) {
 	s := New(100, &fakeDepacketizer{}, 1)
 	b.ResetTimer()
